@@ -1,0 +1,6 @@
+*.key
+*.pem
+*keypair*
+*wallet*
+.env
+.env.*
