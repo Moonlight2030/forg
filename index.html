@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="description" content="AIR CLAYS CASTLE · $mani #1 · mood $MANI">
+<title>AIR CLAYS CASTLE · $mani #1 · mood $MANI</title>
+<style>
+  html,body{margin:0;height:100%;background:#07091a;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;touch-action:manipulation;cursor:pointer}
+  #hint{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));text-align:center;
+    font:600 13px/1.3 Inter,Geist,system-ui,sans-serif;color:#fff9;text-shadow:0 1px 8px #000a;
+    pointer-events:none;letter-spacing:.02em;transition:opacity .45s;user-select:none}
+  #hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="AIR CLAYS CASTLE, $mani #1, mood $MANI"></canvas>
+<div id="hint">Tippe für Ton &amp; Bewegung · AIR CLAYS CASTLE</div>
+<script type="module">
+  import { createCore, ART_W, ART_H, shade } from './frog.js';
+  import { createClay } from './clay.js';
+  import { createAir } from './air.js';
+  import { createCastle } from './castle.js';
+
+  const core = createCore(document.getElementById('c'), document.getElementById('hint'));
+  const clay = createClay(core);
+  const air = createAir(core, clay);
+  const castle = createCastle(core);
+  const { tools, tier, rng, drawFrog, palFrog } = core;
+  const { clayOval, clayRoundRect } = tools;
+
+  const PANELS = {
+    hero:    { x: 24,  y: 86,  w: 760, h: 520 },
+    jet:     { x: 800, y: 86,  w: 380, h: 250 },
+    shop:    { x: 1196,y: 86,  w: 380, h: 250 },
+    parts:   { x: 800, y: 352, w: 380, h: 254 },
+    orbit:   { x: 1196,y: 352, w: 380, h: 254 },
+    land:    { x: 24,  y: 622, w: 760, h: 354 },
+    crash:   { x: 800, y: 622, w: 776, h: 354 }
+  };
+
+  function panel(g, p, draw) {
+    g.save();
+    roundClip(g, p.x, p.y, p.w, p.h, 22);
+    g.beginPath();
+    if (g.roundRect) g.roundRect(p.x, p.y, p.w, p.h, 22);
+    else g.rect(p.x, p.y, p.w, p.h);
+    g.clip();
+    g.translate(p.x, p.y);
+    draw(g, p.w, p.h);
+    g.restore();
+    g.save();
+    g.strokeStyle = 'rgba(90,62,36,0.85)';
+    g.lineWidth = 4;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(p.x + 1.5, p.y + 1.5, p.w - 3, p.h - 3, 22);
+    else g.rect(p.x, p.y, p.w, p.h);
+    g.stroke();
+    g.restore();
+  }
+
+  function roundClip(g, x, y, w, h, r) {
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, y, w, h, r);
+    else g.rect(x, y, w, h);
+    g.clip();
+  }
+
+  function drawTitle(g, clock) {
+    g.fillStyle = '#F3E6C8';
+    g.fillRect(0, 0, ART_W, ART_H);
+    clayRoundRect(g, ART_W / 2, 44, 980, 52, 8, '#F3E6C8', 0, 0);
+    g.fillStyle = '#5A3A18';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 34px "Palatino Linotype", Palatino, Georgia, serif';
+    g.fillText('AIR  ·  CLAYS  ·  CASTLE', ART_W / 2, 40);
+    g.font = '600 14px Inter, Geist, system-ui, sans-serif';
+    g.fillStyle = '#7A5A30';
+    g.fillText('$mani #1   ·   mood $MANI   ·   ' + tier.label + ' · ' + tier.sub, ART_W / 2, 66);
+    // ornaments
+    g.strokeStyle = '#8A6A38';
+    g.lineWidth = 1.4;
+    for (const side of [-1, 1]) {
+      const x = ART_W / 2 + side * 430;
+      g.beginPath();
+      g.moveTo(x, 40);
+      g.bezierCurveTo(x + side * 30, 28, x + side * 50, 52, x + side * 80, 40);
+      g.stroke();
+    }
+  }
+
+  function drawHero(g, w, h, clock) {
+    castle.drawNightSky(g, w, h, clock, { moonX: w * 0.58, moonY: h * 0.22, moonR: 58 });
+    castle.drawHills(g, w, h);
+    castle.drawCastle(g, w * 0.72, h * 0.58, 1.15, clock);
+    const bob = Math.sin(clock * 2.2) * 8;
+    air.drawPlane(g, w * 0.32, h * 0.52 + bob, 1.55, {
+      tilt: -0.18 + Math.sin(clock * 2.2) * 0.04,
+      prop: clock * 12,
+      pilot: true,
+      gear: false
+    });
+  }
+
+  function drawJet(g, w, h, clock) {
+    castle.drawNightSky(g, w, h, clock, { moon: false });
+    castle.drawHills(g, w, h);
+    air.drawWizardFlight(g, w * 0.52, h * 0.48 + Math.sin(clock * 3) * 6, 1.15, clock);
+  }
+
+  function drawOrbit(g, w, h, clock) {
+    castle.drawNightSky(g, w, h, clock, { moonX: w * 0.7, moonY: h * 0.22, moonR: 28 });
+    castle.drawHills(g, w, h);
+    castle.drawCastle(g, w * 0.62, h * 0.62, 0.72, clock);
+    const p = air.flightPath(clock, w * 0.48, h * 0.48, w * 0.34, h * 0.28);
+    air.drawPlane(g, p.x, p.y, 0.42, { tilt: Math.sin(clock * 0.55) * 0.4, prop: p.prop, pilot: true });
+  }
+
+  function drawLand(g, w, h, clock) {
+    castle.drawLandingGround(g, w, h);
+    const compress = 0.5 + 0.5 * Math.sin(clock * 6);
+    air.drawPlane(g, w * 0.56, h * 0.22, 2.4, {
+      tilt: 0.08,
+      prop: clock * 8,
+      gear: true,
+      compress,
+      pilot: false
+    });
+  }
+
+  function drawCrash(g, w, h, clock) {
+    castle.drawCrashGround(g, w, h);
+    air.drawPlane(g, w * 0.28, h * 0.42, 0.85, {
+      tilt: 0.55 + Math.sin(clock * 2) * 0.03,
+      prop: 0.4,
+      gear: true,
+      compress: 1,
+      pilot: false
+    });
+    castle.drawSpray(g, w * 0.22, h * 0.62, clock);
+    const laugh = 1 + Math.sin(clock * 6) * 0.04;
+    clay.drawGirl(g, w * 0.58, h * 0.62, 1.15 * laugh, { sit: true, laugh: true, lean: 0.12 });
+    clay.drawWizard(g, w * 0.84, h * 0.52, 1.05, { laugh: true, rot: 0.08 });
+  }
+
+  function update() {
+    // motion is clock-driven
+  }
+
+  function draw(g, clock) {
+    drawTitle(g, clock);
+    panel(g, PANELS.hero, (gg, w, h) => drawHero(gg, w, h, clock));
+    panel(g, PANELS.jet, (gg, w, h) => drawJet(gg, w, h, clock));
+    panel(g, PANELS.shop, (gg, w, h) => clay.drawWorkshop(gg, 0, 0, w, h, clock));
+    panel(g, PANELS.parts, (gg, w, h) => clay.drawParts(gg, 0, 0, w, h, clock));
+    panel(g, PANELS.orbit, (gg, w, h) => drawOrbit(gg, w, h, clock));
+    panel(g, PANELS.land, (gg, w, h) => drawLand(gg, w, h, clock));
+    panel(g, PANELS.crash, (gg, w, h) => drawCrash(gg, w, h, clock));
+    if (tier.cameo) {
+      drawFrog(g, tools, 80, 940, 0.55, palFrog, { squash: 0.05, blink: (Math.sin(clock * 3) > 0.92) ? 1 : 0, crown: true });
+    }
+  }
+
+  // Confirm all four modules loaded (used by the headless check).
+  window.FORG_MODULES = {
+    frog: !!core,
+    air: !!air && typeof air.drawPlane === 'function',
+    clay: !!clay && typeof clay.drawGirl === 'function',
+    castle: !!castle && typeof castle.drawCastle === 'function'
+  };
+
+  core.startLoop(update, draw, () => core.boing());
+</script>
+</body>
+</html>
